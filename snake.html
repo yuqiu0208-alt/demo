@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>经典贪吃蛇</title>
+    <style>
+        /* 页面样式 */
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #2c3e50;
+            font-family: 'Arial', sans-serif;
+            color: white;
+        }
+
+        /* 游戏标题和分数样式 */
+        h1 { margin-bottom: 10px; }
+        #scoreBoard { font-size: 24px; margin-bottom: 20px; }
+
+        /* 游戏画布样式 */
+        #gameCanvas {
+            border: 5px solid #ecf0f1;
+            background-color: #34495e;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* 按钮样式 */
+        .btn {
+            margin-top: 15px;
+            padding: 10px 20px;
+            font-size: 18px;
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            display: none; /* 默认隐藏，游戏结束显示 */
+        }
+        .btn:hover { background-color: #2ecc71; }
+        
+        .instructions {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #bdc3c7;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>贪吃蛇大作战</h1>
+    <div id="scoreBoard">得分: 0</div>
+    
+    <!-- 游戏画布 -->
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    
+    <button id="restartBtn" class="btn" onclick="restartGame()">重新开始</button>
+    <div class="instructions">使用键盘方向键 ↑ ↓ ← → 控制移动</div>
+
+    <script>
+        // 获取画布和上下文
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("scoreBoard");
+        const restartBtn = document.getElementById("restartBtn");
+
+        // 游戏常量
+        const GAME_SPEED = 100; // 刷新速度（毫秒）
+        const CANVAS_BORDER_COLOR = 'black';
+        const CANVAS_BACKGROUND_COLOR = '#34495e';
+        const SNAKE_COLOR = '#2ecc71';
+        const SNAKE_BORDER_COLOR = '#27ae60';
+        const FOOD_COLOR = '#e74c3c';
+        const FOOD_BORDER_COLOR = '#c0392b';
+
+        // 蛇身是一个坐标数组
+        let snake = [
+            {x: 200, y: 200},
+            {x: 190, y: 200},
+            {x: 180, y: 200},
+            {x: 170, y: 200},
+            {x: 160, y: 200}
+        ];
+
+        let score = 0;
+        // 水平速度 (x轴)
+        let dx = 10;
+        // 垂直速度 (y轴)
+        let dy = 0;
+        
+        let foodX;
+        let foodY;
+        let changingDirection = false;
+        let gameEnded = false;
+
+        // 开始游戏
+        main();
+        createFood();
+
+        // 监听键盘按键
+        document.addEventListener("keydown", changeDirection);
+
+        // 主函数：循环运行游戏
+        function main() {
+            if (didGameEnd()) {
+                gameEnded = true;
+                restartBtn.style.display = "block"; // 显示重开按钮
+                return;
+            }
+
+            setTimeout(function onTick() {
+                changingDirection = false;
+                clearCanvas();
+                drawFood();
+                advanceSnake();
+                drawSnake();
+                
+                // 递归调用主函数
+                main();
+            }, GAME_SPEED)
+        }
+
+        // 清空画布
+        function clearCanvas() {
+            ctx.fillStyle = CANVAS_BACKGROUND_COLOR;
+            ctx.strokystyle = CANVAS_BORDER_COLOR;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // 绘制蛇
+        function drawSnake() {
+            snake.forEach(drawSnakePart)
+        }
+
+        // 绘制蛇的一节
+        function drawSnakePart(snakePart) {
+            ctx.fillStyle = SNAKE_COLOR;
+            ctx.strokystyle = SNAKE_BORDER_COLOR;
+            ctx.fillRect(snakePart.x, snakePart.y, 10, 10);
+            ctx.strokeRect(snakePart.x, snakePart.y, 10, 10);
+        }
+
+        // 移动蛇
+        function advanceSnake() {
+            // 根据速度创建新的蛇头
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            // 将新头加到数组最前面
+            snake.unshift(head);
+
+            const didEatFood = snake[0].x === foodX && snake[0].y === foodY;
+            if (didEatFood) {
+                // 如果吃到食物，加分并生成新食物（不去掉蛇尾，蛇就变长了）
+                score += 10;
+                scoreElement.innerHTML = "得分: " + score;
+                createFood();
+            } else {
+                // 没吃到食物，去掉蛇尾，保持长度不变
+                snake.pop();
+            }
+        }
+
+        // 改变方向
+        function changeDirection(event) {
+            const LEFT_KEY = 37;
+            const RIGHT_KEY = 39;
+            const UP_KEY = 38;
+            const DOWN_KEY = 40;
+
+            // 防止按键过快导致反向自杀
+            if (changingDirection) return;
+            changingDirection = true;
+
+            const keyPressed = event.keyCode;
+            const goingUp = dy === -10;
+            const goingDown = dy === 10;
+            const goingRight = dx === 10;
+            const goingLeft = dx === -10;
+
+            if (keyPressed === LEFT_KEY && !goingRight) {
+                dx = -10;
+                dy = 0;
+            }
+            if (keyPressed === UP_KEY && !goingDown) {
+                dx = 0;
+                dy = -10;
+            }
+            if (keyPressed === RIGHT_KEY && !goingLeft) {
+                dx = 10;
+                dy = 0;
+            }
+            if (keyPressed === DOWN_KEY && !goingUp) {
+                dx = 0;
+                dy = 10;
+            }
+        }
+
+        // 生成食物
+        function randomTen(min, max) {
+            return Math.round((Math.random() * (max-min) + min) / 10) * 10;
+        }
+
+        function createFood() {
+            foodX = randomTen(0, canvas.width - 10);
+            foodY = randomTen(0, canvas.height - 10);
+            
+            // 确保食物不会生成在蛇身上
+            snake.forEach(function isFoodOnSnake(part) {
+                const foodIsoNsnake = part.x == foodX && part.y == foodY;
+                if (foodIsoNsnake) createFood();
+            });
+        }
+
+        function drawFood() {
+            ctx.fillStyle = FOOD_COLOR;
+            ctx.strokystyle = FOOD_BORDER_COLOR;
+            ctx.fillRect(foodX, foodY, 10, 10);
+            ctx.strokeRect(foodX, foodY, 10, 10);
+        }
+
+        // 判断游戏是否结束
+        function didGameEnd() {
+            for (let i = 4; i < snake.length; i++) {
+                const didCollide = snake[i].x === snake[0].x && snake[i].y === snake[0].y
+                if (didCollide) return true
+            }
+
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x > canvas.width - 10;
+            const hitTopWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y > canvas.height - 10;
+
+            return hitLeftWall || hitRightWall || hitTopWall || hitBottomWall
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            if (!gameEnded) return;
+            
+            // 重置变量
+            snake = [
+                {x: 200, y: 200},
+                {x: 190, y: 200},
+                {x: 180, y: 200},
+                {x: 170, y: 200},
+                {x: 160, y: 200}
+            ];
+            score = 0;
+            dx = 10;
+            dy = 0;
+            scoreElement.innerHTML = "得分: 0";
+            restartBtn.style.display = "none";
+            gameEnded = false;
+            
+            createFood();
+            main();
+        }
+    </script>
+</body>
+</html>
